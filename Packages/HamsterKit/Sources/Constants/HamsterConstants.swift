@@ -6,11 +6,25 @@
 //
 
 import Foundation
+import Security
 
 /// Hamster 应用常量
 public enum HamsterConstants {
   /// AppGroup ID
-  public static let appGroupName = "group.dev.fuxiao.app.Hamster"
+  /// Read from own entitlements at runtime: sideload re-signing
+  /// (e.g. SideStore free account) renames the group, so a
+  /// hardcoded value makes containerURL return nil.
+  public static let appGroupName: String = {
+    if let task = SecTaskCreateFromSelf(nil),
+      let value = SecTaskCopyValueForEntitlement(
+        task, "com.apple.security.application-groups" as CFString, nil),
+      let groups = value as? [String],
+      let first = groups.first
+    {
+      return first
+    }
+    return "group.dev.fuxiao.app.Hamster"
+  }()
 
   /// iCloud ID
   public static let iCloudID = "iCloud.dev.fuxiao.app.hamsterapp"

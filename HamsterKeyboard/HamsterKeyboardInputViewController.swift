@@ -14,6 +14,7 @@
 
 import Darwin
 import HamsterKeyboardKit
+import HamsterKit
 import UIKit
 import WebKit
 
@@ -47,7 +48,7 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController,
     let availMB = Double(os_proc_available_memory()) / 1_048_576
     var group = "group:?"
     if let dir = FileManager.default.containerURL(
-      forSecurityApplicationGroupIdentifier: "group.dev.fuxiao.app.Hamster")
+      forSecurityApplicationGroupIdentifier: HamsterConstants.appGroupName)
     {
       let probeFile = dir.appendingPathComponent("stage0-probe.txt")
       let fromApp = (try? String(contentsOf: probeFile, encoding: .utf8)) ?? "no-app-write"

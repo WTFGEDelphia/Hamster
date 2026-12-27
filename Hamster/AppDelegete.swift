@@ -6,6 +6,7 @@
 //
 
 import AVFoundation
+import HamsterKit
 import UIKit
 
 @main
@@ -13,7 +14,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
   func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
     // Stage-0 probe: write to App Group container, request mic permission.
     if let dir = FileManager.default.containerURL(
-      forSecurityApplicationGroupIdentifier: "group.dev.fuxiao.app.Hamster")
+      forSecurityApplicationGroupIdentifier: HamsterConstants.appGroupName)
     {
       try? "app \(Date())".write(
         to: dir.appendingPathComponent("stage0-probe.txt"),
