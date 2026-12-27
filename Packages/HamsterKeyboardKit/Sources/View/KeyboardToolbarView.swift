@@ -27,6 +27,31 @@ class KeyboardToolbarView: NibLessView {
   private var oldBounds: CGRect = .zero
   private var subscriptions = Set<AnyCancellable>()
 
+  /// Dictation microphone key (stage-1 M2). Tap handling is
+  /// injected by the keyboard view controller; the toolbar only
+  /// renders the key and its recording state.
+  var onMicButtonTap: (() -> Void)?
+
+  lazy var micButton: UIButton = {
+    let button = UIButton(type: .custom)
+    button.translatesAutoresizingMaskIntoConstraints = false
+    button.setImage(UIImage(systemName: "mic"), for: .normal)
+    button.setPreferredSymbolConfiguration(.init(font: .systemFont(ofSize: 18), scale: .default), forImageIn: .normal)
+    button.tintColor = style.toolbarButtonFrontColor
+    button.backgroundColor = style.toolbarButtonBackgroundColor
+    button.addTarget(self, action: #selector(micButtonTouchUpAction), for: .touchUpInside)
+    return button
+  }()
+
+  func setMicRecording(_ recording: Bool) {
+    micButton.setImage(UIImage(systemName: recording ? "mic.fill" : "mic"), for: .normal)
+    micButton.tintColor = recording ? .systemRed : style.toolbarButtonFrontColor
+  }
+
+  @objc func micButtonTouchUpAction() {
+    onMicButtonTap?()
+  }
+
   /// 常用功能项: 仓输入法App
   lazy var iconButton: UIButton = {
     let button = UIButton(type: .custom)
@@ -116,6 +141,7 @@ class KeyboardToolbarView: NibLessView {
     if keyboardContext.displayKeyboardDismissButton {
       commonFunctionBar.addSubview(dismissKeyboardButton)
     }
+    commonFunctionBar.addSubview(micButton)
   }
 
   override func activateViewConstraints() {
@@ -144,6 +170,21 @@ class KeyboardToolbarView: NibLessView {
         commonFunctionBar.bottomAnchor.constraint(greaterThanOrEqualTo: dismissKeyboardButton.bottomAnchor),
         dismissKeyboardButton.centerYAnchor.constraint(equalTo: commonFunctionBar.centerYAnchor),
       ])
+    }
+
+    // Mic key sits on the right, left of the dismiss button when shown.
+    constraints.append(contentsOf: [
+      micButton.heightAnchor.constraint(equalTo: micButton.widthAnchor),
+      micButton.topAnchor.constraint(lessThanOrEqualTo: commonFunctionBar.topAnchor),
+      commonFunctionBar.bottomAnchor.constraint(greaterThanOrEqualTo: micButton.bottomAnchor),
+      micButton.centerYAnchor.constraint(equalTo: commonFunctionBar.centerYAnchor),
+    ])
+    if keyboardContext.displayKeyboardDismissButton {
+      constraints.append(
+        micButton.trailingAnchor.constraint(equalTo: dismissKeyboardButton.leadingAnchor))
+    } else {
+      constraints.append(
+        micButton.trailingAnchor.constraint(equalTo: commonFunctionBar.trailingAnchor))
     }
 
     NSLayoutConstraint.activate(constraints)

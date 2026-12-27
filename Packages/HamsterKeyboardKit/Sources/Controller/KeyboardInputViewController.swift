@@ -34,6 +34,19 @@ import UIKit
  您可能会注意到，KeyboardKit 自己的视图使用初始化器参数而非环境对象。这是有意为之，以便更好地传达每个视图的依赖关系。
  */
 open class KeyboardInputViewController: UIInputViewController, KeyboardController {
+  /// Dictation mic key tap handler (stage-1 M2), set by subclasses.
+  /// Applied to the toolbar every time the keyboard view is set up.
+  public var onMicButtonTap: (() -> Void)? {
+    didSet { keyboardRootView?.onMicButtonTap = onMicButtonTap }
+  }
+
+  private var keyboardRootView: KeyboardRootView?
+
+  /// Reflect recording state on the toolbar mic key.
+  public func setMicRecording(_ recording: Bool) {
+    keyboardRootView?.setMicRecording(recording)
+  }
+
   // MARK: - View Controller Lifecycle ViewController 生命周期
 
   override open func viewDidLoad() {
@@ -107,6 +120,9 @@ open class KeyboardInputViewController: UIInputViewController, KeyboardControlle
       calloutContext: calloutContext,
       rimeContext: rimeContext
     )
+
+    self.keyboardRootView = keyboardRootView
+    keyboardRootView.onMicButtonTap = onMicButtonTap
 
     // 设置键盘的View
     keyboardRootView.translatesAutoresizingMaskIntoConstraints = false

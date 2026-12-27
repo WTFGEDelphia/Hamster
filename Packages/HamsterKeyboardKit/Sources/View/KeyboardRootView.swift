@@ -144,8 +144,18 @@ class KeyboardRootView: NibLessView {
     return view
   }
 
+  /// Dictation mic key passthrough (stage-1 M2).
+  var onMicButtonTap: (() -> Void)? {
+    get { keyboardContext.enableToolbar ? toolbarView.onMicButtonTap : nil }
+    set { if keyboardContext.enableToolbar { toolbarView.onMicButtonTap = newValue } }
+  }
+
+  func setMicRecording(_ recording: Bool) {
+    if keyboardContext.enableToolbar { toolbarView.setMicRecording(recording) }
+  }
+
   /// 工具栏
-  private lazy var toolbarView: UIView = {
+  private lazy var toolbarView: KeyboardToolbarView = {
     let view = KeyboardToolbarView(appearance: appearance, actionHandler: actionHandler, keyboardContext: keyboardContext, rimeContext: rimeContext)
     view.translatesAutoresizingMaskIntoConstraints = false
     return view
