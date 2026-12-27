@@ -19,7 +19,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         to: dir.appendingPathComponent("stage0-probe.txt"),
         atomically: true, encoding: .utf8)
     }
-    AVAudioApplication.requestRecordPermission { _ in }
+    if #available(iOS 17.0, *) {
+      AVAudioApplication.requestRecordPermission { _ in }
+    } else {
+      AVAudioSession.sharedInstance().requestRecordPermission { _ in }
+    }
     return true
   }
 
