@@ -1,8 +1,5 @@
 name: Stage0 IPA
 on:
-  push:
-    branches:
-      - dev-voice
   workflow_dispatch:
 
 jobs:
