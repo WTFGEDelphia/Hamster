@@ -6,24 +6,41 @@
 //
 
 import Foundation
-import Security
 
 /// Hamster 应用常量
 public enum HamsterConstants {
   /// AppGroup ID
-  /// Read from own entitlements at runtime: sideload re-signing
-  /// (e.g. SideStore free account) renames the group, so a
-  /// hardcoded value makes containerURL return nil.
+  /// Sideload re-signing (e.g. SideStore free account) renames the
+  /// bundle ID and the app group (group.<bundleID>), so a hardcoded
+  /// group makes containerURL return nil. iOS has no public API to
+  /// read own entitlements, so probe candidate group names derived
+  /// from the actual bundle ID and use the first that resolves.
   public static let appGroupName: String = {
-    if let task = SecTaskCreateFromSelf(nil),
-      let value = SecTaskCopyValueForEntitlement(
-        task, "com.apple.security.application-groups" as CFString, nil),
-      let groups = value as? [String],
-      let first = groups.first
-    {
-      return first
+    var candidates: [String] = []
+    if let bundleID = Bundle.main.bundleIdentifier {
+      var variants = [bundleID]
+      let parts = bundleID.split(separator: ".").map(String.init)
+      if parts.count > 1 {
+        variants.append(parts.dropLast().joined(separator: "."))
+      }
+      if let idx = parts.firstIndex(of: "HamsterKeyboard") {
+        var stripped = parts
+        stripped.remove(at: idx)
+        variants.append(stripped.joined(separator: "."))
+        if stripped.count > 1 {
+          variants.append(stripped.dropLast().joined(separator: "."))
+        }
+      }
+      candidates += variants.map { "group.\($0)" }
     }
-    return "group.dev.fuxiao.app.Hamster"
+    candidates.append("group.dev.fuxiao.app.Hamster")
+    for candidate in candidates
+    where FileManager.default.containerURL(
+      forSecurityApplicationGroupIdentifier: candidate) != nil
+    {
+      return candidate
+    }
+    return candidates.first ?? "group.dev.fuxiao.app.Hamster"
   }()
 
   /// iCloud ID
