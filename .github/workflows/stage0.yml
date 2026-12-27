@@ -1,0 +1,61 @@
+name: Stage0 IPA
+on:
+  push:
+    branches:
+      - dev-voice
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Download Frameworks
+        uses: robinraju/release-downloader@v1.10
+        with:
+          repository: "imfuxiao/LibrimeKit"
+          latest: true
+          fileName: "Frameworks.tgz"
+
+      - name: Un-tar Frameworks
+        run: tar -xzf Frameworks.tgz -C Frameworks/..
+
+      - name: Build Schemas
+        run: make schema
+
+      - name: Compile (unsigned)
+        run: |
+          xcodebuild archive -archivePath "Hamster" -scheme "Hamster" \
+            -sdk "iphoneos" -arch arm64 -configuration Release \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Ad-hoc sign with entitlements and package IPA
+        run: |
+          APP=$(find Hamster.xcarchive -name '*.app' -type d | head -1)
+          echo "APP=$APP"
+          # sign nested frameworks/dylibs first
+          find "$APP" \( -name '*.dylib' -o -name '*.framework' \) -exec \
+            codesign --force --sign - --timestamp=none {} \; || true
+          # sign keyboard extension with its entitlements, then main app
+          APPEX=$(find "$APP/PlugIns" -name '*.appex' -type d | head -1)
+          echo "APPEX=$APPEX"
+          codesign --force --sign - --timestamp=none \
+            --entitlements "HamsterKeyboard/HamsterKeyboard.entitlements" "$APPEX"
+          codesign --force --sign - --timestamp=none \
+            --entitlements "Hamster/Hamster.entitlements" "$APP"
+          codesign -d --entitlements - "$APPEX" || true
+          codesign -d --entitlements - "$APP" || true
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry Hamster-stage0.ipa Payload
+          ls -lh Hamster-stage0.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hamster-stage0-ipa
+          path: Hamster-stage0.ipa

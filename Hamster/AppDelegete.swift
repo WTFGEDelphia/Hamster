@@ -5,12 +5,21 @@
 //  Created by morse on 2023/6/5.
 //
 
+import AVFoundation
 import UIKit
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
   func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-    // Override point for customization after application launch.
+    // Stage-0 probe: write to App Group container, request mic permission.
+    if let dir = FileManager.default.containerURL(
+      forSecurityApplicationGroupIdentifier: "group.dev.fuxiao.app.Hamster")
+    {
+      try? "app \(Date())".write(
+        to: dir.appendingPathComponent("stage0-probe.txt"),
+        atomically: true, encoding: .utf8)
+    }
+    AVAudioApplication.requestRecordPermission { _ in }
     return true
   }
 
