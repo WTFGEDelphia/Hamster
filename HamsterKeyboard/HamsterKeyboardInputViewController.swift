@@ -53,7 +53,12 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController,
       tapButton.bottomAnchor.constraint(equalTo: probeLabel.bottomAnchor),
     ])
     view.bringSubviewToFront(tapButton)
-    refreshProbe(mic: "tap bar = mic test")
+    refreshProbe(mic: "auto mic test in 2s, speak now")
+    // Probe bar sits outside the keyboard view's touchable area,
+    // so run the mic test automatically instead of relying on taps.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+      self?.runMicProbe()
+    }
   }
 
   private func refreshProbe(mic: String) {
@@ -94,14 +99,14 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController,
         const buf=new Uint8Array(an.fftSize); let peak=0, n=0;
         const t=setInterval(()=>{ an.getByteTimeDomainData(buf);
           buf.forEach(v=>{peak=Math.max(peak,Math.abs(v-128))});
-          if(++n>=30){ clearInterval(t); s.getTracks().forEach(x=>x.stop());
+          if(++n>=100){ clearInterval(t); s.getTracks().forEach(x=>x.stop());
             webkit.messageHandlers.probe.postMessage('OK peak='+peak+' rate='+ctx.sampleRate); }
         },100);
       }).catch(e=>webkit.messageHandlers.probe.postMessage('ERR '+e.name+' '+e.message));
       </script>
       """
     wv.loadHTMLString(html, baseURL: URL(string: "https://localhost/"))
-    DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+    DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
       guard let self, self.webView != nil else { return }
       self.refreshProbe(mic: "ERR timeout no JS callback")
       self.webView?.removeFromSuperview()
