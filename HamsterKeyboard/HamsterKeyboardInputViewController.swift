@@ -39,8 +39,20 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController,
       probeLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       probeLabel.heightAnchor.constraint(equalToConstant: 44),
     ])
-    probeLabel.addGestureRecognizer(
-      UITapGestureRecognizer(target: self, action: #selector(runMicProbe)))
+    // UILabel gesture recognizers do not reliably receive taps in
+    // the keyboard view hierarchy; overlay a transparent button.
+    let tapButton = UIButton(type: .custom)
+    tapButton.backgroundColor = .clear
+    tapButton.translatesAutoresizingMaskIntoConstraints = false
+    tapButton.addTarget(self, action: #selector(runMicProbe), for: .touchUpInside)
+    view.addSubview(tapButton)
+    NSLayoutConstraint.activate([
+      tapButton.topAnchor.constraint(equalTo: probeLabel.topAnchor),
+      tapButton.leadingAnchor.constraint(equalTo: probeLabel.leadingAnchor),
+      tapButton.trailingAnchor.constraint(equalTo: probeLabel.trailingAnchor),
+      tapButton.bottomAnchor.constraint(equalTo: probeLabel.bottomAnchor),
+    ])
+    view.bringSubviewToFront(tapButton)
     refreshProbe(mic: "tap bar = mic test")
   }
 
@@ -89,6 +101,12 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController,
       </script>
       """
     wv.loadHTMLString(html, baseURL: URL(string: "https://localhost/"))
+    DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+      guard let self, self.webView != nil else { return }
+      self.refreshProbe(mic: "ERR timeout no JS callback")
+      self.webView?.removeFromSuperview()
+      self.webView = nil
+    }
   }
 
   public func userContentController(
