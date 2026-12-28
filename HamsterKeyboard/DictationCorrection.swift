@@ -28,6 +28,11 @@ public enum DictationCorrection {
   public static let table: [(String, String)] = [
     ("詹姆斯特尔", "Hamster"),
     ("SStor", "SideStore"),
+    // fei device test 2026-12-28: SpeechTranscriber (same as
+    // Apple built-in dictation) hears "SideStore" as these.
+    ("Sad Store", "SideStore"),
+    ("Set Store", "SideStore"),
+    ("Sat Store", "SideStore"),
     // unconditional: TinyASR heard "Dance" for SideStore in M1;
     // SpeechTranscriber produced "SStor" (above).
     ("Dance", "SideStore"),
