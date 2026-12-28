@@ -20,6 +20,21 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate, UISceneDelegate {
       window.rootViewController = HamsterAppDependencyContainer.shared.makeRootController()
       self.window = window
       window.makeKeyAndVisible()
+      // TEMPORARY (M1): SpeechTranscriber comparison page entry.
+      let m1 = UIButton(type: .system)
+      m1.setTitle("M1对照", for: .normal)
+      m1.backgroundColor = UIColor.systemYellow.withAlphaComponent(0.85)
+      m1.setTitleColor(.black, for: .normal)
+      m1.layer.cornerRadius = 8
+      m1.translatesAutoresizingMaskIntoConstraints = false
+      m1.addTarget(self, action: #selector(openM1Compare), for: .touchUpInside)
+      window.addSubview(m1)
+      NSLayoutConstraint.activate([
+        m1.leadingAnchor.constraint(equalTo: window.leadingAnchor, constant: 12),
+        m1.bottomAnchor.constraint(equalTo: window.safeAreaLayoutGuide.bottomAnchor, constant: -12),
+        m1.widthAnchor.constraint(equalToConstant: 72),
+        m1.heightAnchor.constraint(equalToConstant: 36),
+      ])
     }
 
     /// 外部导入 zip 文件
@@ -125,5 +140,13 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate, UISceneDelegate {
     // Called as the scene transitions from the foreground to the background.
     // Use this method to save data, release shared resources, and store enough scene-specific state information
     // to restore the scene back to its current state.
+  }
+}
+
+
+extension SceneDelegate {
+  @objc func openM1Compare() {
+    let vc = UINavigationController(rootViewController: M1CompareViewController())
+    window?.rootViewController?.present(vc, animated: true)
   }
 }
