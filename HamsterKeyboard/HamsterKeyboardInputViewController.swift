@@ -10,10 +10,12 @@
 //  to SpeechTranscriberEngine (main engine per the M1
 //  comparison), the result passes the DictationCorrection
 //  proper-noun table, and is inserted via textDocumentProxy.
-//  M4: status strip also shows preparing (other audio being
-//  paused), blocked (call in progress / interrupted with no
-//  audio), transient route-change notes, and keeps an
-//  interruption note visible through transcription.
+//  M4: status strip also shows preparing, blocked (call in
+//  progress / interrupted with no audio), transient
+//  route-change notes, and keeps an interruption note visible
+//  through transcription. Music paused by dictation does not
+//  auto-resume (accepted limitation, see
+//  docs/voice-dictation-audio-limitation.md).
 //  The single-line status strip shows ready / recording /
 //  transcribing / done / error. avail + fullAccess stay visible
 //  during the debug period; drop them for the formal release.
@@ -35,9 +37,6 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
   /// otherwise overwrite it within 0.2 s.
   private var transientNotice: String?
   private var transientNoticeUntil: Date?
-  /// Resume diagnostic that arrived while transcription was
-  /// still running; appended to the done line.
-  private var pendingResumeNote: String?
 
   override public func viewDidLoad() {
     super.viewDidLoad()
@@ -60,18 +59,6 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
     let recorder = DictationRecorder(hostView: view)
     recorder.onStateChange = { [weak self] state in
       self?.handleRecorderState(state)
-    }
-    recorder.onResumeDiagnostic = { [weak self] note in
-      guard let self else { return }
-      let current = self.statusLabel.text ?? ""
-      if current.contains("done") || current.contains("点麦克风")
-        || current.contains("ERR") || current.contains("无法听写") {
-        if !current.contains("duck:") {
-          self.statusLabel.text = current + " " + note
-        }
-      } else {
-        self.pendingResumeNote = note
-      }
     }
     recorder.onNotice = { [weak self] note in
       guard let self else { return }
@@ -109,12 +96,10 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
       setMicRecording(false)
       transientNotice = nil
       showIdleStatus()
-    case .preparing(let duckingOtherAudio):
+    case .preparing:
       setMicRecording(true)
       if let note = activeTransientNotice() {
         statusLabel.text = "听写：\(note)"
-      } else if duckingOtherAudio {
-        statusLabel.text = "听写：已压低其他音频音量，准备录音…"
       } else {
         statusLabel.text = "听写：准备录音…"
       }
@@ -214,11 +199,9 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
         guard let self, !Task.isCancelled else { return }
         self.insertDictation(text)
         let marker = recording.notice == nil ? "" : "（中断已录部分）"
-        let resume = self.pendingResumeNote.map { " " + $0 } ?? ""
-        self.pendingResumeNote = nil
         self.statusLabel.text = String(
-          format: "听写：done %@ %d字 %.2fs avail %.0fMB%@%@",
-          engineName, text.count, elapsed, self.availMB(), marker, resume)
+          format: "听写：done %@ %d字 %.2fs avail %.0fMB%@",
+          engineName, text.count, elapsed, self.availMB(), marker)
         self.transcribeTask = nil
       }
     }

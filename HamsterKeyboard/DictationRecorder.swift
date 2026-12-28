@@ -3,8 +3,7 @@
 //  HamsterKeyboard
 //
 //  Stage-1 M2: in-keyboard dictation recording chain.
-//  Stage-1 M4: audio-conflict recovery (design doc section 3,
-//  mechanism from OpenWhispr PR #3589).
+//  Stage-1 M4: audio-conflict handling.
 //
 //  Keyboard extensions have no direct microphone access, so audio
 //  is captured by a hidden WKWebView via getUserMedia (verified on
@@ -16,38 +15,25 @@
 //  Recognition sits behind the DictationEngine protocol
 //  (M3: SpeechTranscriberEngine, picked in the M1 comparison).
 //
-//  Audio-conflict strategy (M4, revised 2026-12-28): the first
-//  version followed OpenWhispr PR #3589 -- pause other audio
-//  with a non-mixable keyboard session before opening the mic,
-//  then reclaim the session after WebKit released and
-//  deactivate with .notifyOthersOnDeactivation. Device testing
-//  (Bluetooth earbuds, two music apps) proved that dead end:
-//  music paused and never resumed, with the diagnostic showing
-//  the notification was sent (try=1, other=Y, rel=Y). The
-//  session that interrupts the music is WebKit's, not the
-//  keyboard's, so the system does not honour the keyboard's
-//  resume notification. Apple's own dictation instead keeps
-//  music playing in the background, ducked. So now:
-//    1. Before opening the mic, the keyboard activates a
-//       .playAndRecord session with .duckOthers, lowering
-//       other audio instead of pausing it. Ducking takes
-//       effect immediately, so there is no pause-settle wait.
-//    2. Record via WebKit (which interrupts the keyboard
-//       session; that expected interruption is ignored, see
-//       handleInterruption).
-//    3. On stop, wait for the page to report "released"
-//       (tracks stopped, AudioContext closed), wait a further
-//       0.5 s, then reclaim and deactivate the keyboard
-//       session; the duck lifts and music returns to full
-//       volume. .notifyOthersOnDeactivation is kept, harmless
-//       if the other app was paused after all.
-//  Open unknown, to be settled by device test: whether
-//  WebKit's own getUserMedia session still pauses music
-//  outright despite our ducking session. If it does, ducking
-//  cannot save it and the strategy needs rethinking; the
-//  status-strip diagnostic (other/rel) distinguishes the
-//  outcomes. Cost when audio is playing: none at start, duck
-//  lifts ~0.5 s after stop.
+//  Known limitation (accepted by fei 2026-12-28, full record in
+//  docs/voice-dictation-audio-limitation.md): dictation pauses
+//  music playing in other apps and it does not auto-resume.
+//  WebKit's getUserMedia session (.playAndRecord/.videoChat, no
+//  .mixWithOthers) is what interrupts the music; no API
+//  configures it, and it deactivates without
+//  .notifyOthersOnDeactivation. Per Apple docs that option only
+//  resumes sessions interrupted by your own session, so the
+//  keyboard cannot resume what WebKit paused. Two device rounds
+//  (Bluetooth earbuds, two music apps) falsified both the
+//  pause+notify scheme (OpenWhispr PR #3589) and duckOthers:
+//  notification sent, music stayed paused. Same open issue in
+//  the community: anomalyco/hex#3610. Therefore this recorder
+//  deliberately never activates a native audio session and
+//  does not pretend to pause/duck/resume other audio; it only
+//  keeps the captured audio on interruption, blocks dictation
+//  during calls, and reports route changes. Revisit if Apple
+//  exposes WebKit session configuration or the community finds
+//  a fix; tier-2 main-app native recording is the fallback.
 //
 import AVFoundation
 import CallKit
@@ -78,8 +64,8 @@ public struct DictationRecording {
 public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDelegate {
   public enum State {
     case idle
-    /// Mic not live yet (ducking other audio / opening the mic).
-    case preparing(duckingOtherAudio: Bool)
+    /// Mic not live yet (opening the mic).
+    case preparing
     case recording(elapsed: TimeInterval)
     case finished(DictationRecording)
     /// Recording was not started (or captured nothing) for a
@@ -93,28 +79,11 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
   /// Transient mid-recording notes (audio route changes). The
   /// host shows them briefly without stopping the recording.
   public var onNotice: ((String) -> Void)?
-  /// Outcome of releasing the ducking session after a
-  /// recording stops, for the status strip. Diagnostic for
-  /// the M4 ducking device tests.
-  public var onResumeDiagnostic: ((String) -> Void)?
   public private(set) var isRecording = false
 
   /// Hard cap per dictation; reaching it stops and keeps the audio.
   public var maxDuration: TimeInterval = 60
 
-  /// Wait after WebKit reports released before releasing the
-  /// keyboard session (lifting the duck). Short: released
-  /// already means tracks stopped and AudioContext closed,
-  /// and a long wait just keeps the music ducked audibly.
-  private static let releaseDelay: TimeInterval = 0.5
-  /// Release retries: WebKit's session (especially Bluetooth
-  /// HFP teardown) may still own audio when the first release
-  /// attempt runs; setActive(true) then throws. One retry is
-  /// enough for a duck lift -- unlike the old pause/resume
-  /// scheme, a failed release only leaves music ducked until
-  /// the next dictation, it does not strand it paused.
-  private static let releaseMaxAttempts = 2
-  private static let releaseRetryDelay: TimeInterval = 0.7
 
   private weak var hostView: UIView?
   private var webView: WKWebView?
@@ -129,32 +98,9 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
   private var stopping = false
 
   // M4 audio-conflict state.
-  /// Other audio was playing when this recording started (or a
-  /// duck release was still owed), so the ducking session
-  /// applies to this recording.
-  private var hadOtherAudio = false
-  /// Our ducking session is (or may still be) active and has
-  /// not yet been released. Survives across recordings: if a
-  /// new recording starts before the pending release fires,
-  /// the debt carries over to that recording's stop.
-  private var releaseOwed = false
   /// A real interruption (call/alarm/Siri/media reset) or a
   /// spontaneous track end cut this recording short.
   private var interrupted = false
-  /// The expected interruption WebKit causes to the keyboard
-  /// session when it opens the mic has been seen and ignored.
-  private var webKitInterruptionConsumed = false
-  private var webKitReleased = false
-  private var releaseWorkItem: DispatchWorkItem?
-  /// Bumped on every start; a scheduled release from an older
-  /// recording must never fire into a newer one.
-  private var generation = 0
-  private var releaseAttempts = 0
-  /// Error from activating the keyboard session at start, if
-  /// any (previously swallowed by try?). Included in the
-  /// duck diagnostic: if activation failed, any pause was
-  /// WebKit's doing, not ours.
-  private var startSessionError: String?
 
   /// Created lazily on first mic tap so keyboard appearance is
   /// not delayed by CallKit's initial call-state retrieval.
@@ -180,7 +126,6 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
 
   deinit {
     NotificationCenter.default.removeObserver(self)
-    releaseWorkItem?.cancel()
   }
 
   // MARK: - Control
@@ -196,54 +141,19 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
       return
     }
 
-    generation += 1
-    // A pending release from the previous recording is
-    // superseded by this recording; the debt carries over.
-    releaseWorkItem?.cancel()
-    releaseWorkItem = nil
     pcm = Data()
     sawStarted = false
     startedReceivedAt = nil
     stopping = false
     interrupted = false
-    webKitInterruptionConsumed = false
-    webKitReleased = false
     startedAt = Date()
     isRecording = true
 
-    let session = AVAudioSession.sharedInstance()
-    // isOtherAudioPlaying must be read before activating our
-    // session. A still-owed release counts as other audio: it
-    // may be ducked/paused, so the flag alone could read false
-    // and the debt would be forgotten.
-    hadOtherAudio = session.isOtherAudioPlaying || releaseOwed
-    // Ducking session: .duckOthers lowers other audio instead
-    // of pausing it, matching Apple dictation. The old
-    // non-mixable pause could never be resumed (the interrupting
-    // session is WebKit's, and the system ignores our resume
-    // notification -- device-verified 2026-12-28). Category is
-    // .playAndRecord, not .record: a record-only session has no
-    // output route, so touching it under Bluetooth earbuds
-    // reroutes audio; playAndRecord with Bluetooth options
-    // keeps the route stable. (Our session is a duck handle
-    // only; the mic itself is WebKit's, and whether WebKit
-    // still pauses music outright is the open device question.)
-    startSessionError = nil
-    do {
-      try Self.configureSession(session)
-      try session.setActive(true)
-    } catch {
-      startSessionError = Self.errorCode(error)
-    }
-    if hadOtherAudio {
-      releaseOwed = true
-    }
-
-    onStateChange?(.preparing(duckingOtherAudio: hadOtherAudio))
+    // Deliberately no native audio-session activation: it
+    // cannot pause/duck/resume other audio usefully here
+    // (see header / docs/voice-dictation-audio-limitation.md).
+    onStateChange?(.preparing)
     startTickTimer()
-    // No pause-settle wait: ducking takes effect immediately,
-    // unlike the old pause which had to land before WebKit
-    // opened the mic.
     openMicrophone()
   }
 
@@ -261,12 +171,6 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
   public func cancel() {
     guard isRecording else { return }
     teardownCapture()
-    // Even though the recording is dropped, other audio we
-    // ducked is still owed its release. The web view is
-    // already removed; the delayed release gives WebKit time
-    // to let go of its session first. Best effort: the
-    // extension may be suspended after dismissal.
-    scheduleSessionRelease()
     onStateChange?(.idle)
   }
 
@@ -303,7 +207,7 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
       if self.sawStarted {
         self.onStateChange?(.recording(elapsed: elapsed))
       } else {
-        self.onStateChange?(.preparing(duckingOtherAudio: self.hadOtherAudio))
+        self.onStateChange?(.preparing)
       }
       if elapsed >= self.maxDuration {
         self.stop()
@@ -332,9 +236,8 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
       }
     case "released":
       // Tracks stopped and AudioContext closed in the page:
-      // WebKit's session is letting go. This is the signal the
-      // release sequence waits for (posted before "stopped").
-      webKitReleased = true
+      // WebKit's session is letting go (posted before
+      // "stopped").
       if isRecording && !stopping {
         // The page stopped on its own (heartbeat / track ended)
         // without a native stop: arm the fallback so the
@@ -346,7 +249,6 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
           self?.finishRecording()
         }
       }
-      scheduleSessionRelease()
     case "stopped":
       let reason = body["reason"] as? String ?? ""
       if reason == "track-ended" || reason == "ctx-interrupted" {
@@ -386,31 +288,14 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
     switch type {
     case .began:
       guard isRecording, !stopping else { return }
-      // WebKit opening the mic interrupts the keyboard's own
-      // session; that expected interruption arrives before the
-      // page reports started, or just after. Ignore exactly one
-      // such early interruption. A later one is real (call,
-      // alarm, Siri). Trade-off: a real interruption inside the
-      // first second is mistaken for WebKit's; the track-ended
-      // path in the page still finalizes the partial recording.
-      if !webKitInterruptionConsumed && webView != nil {
-        let early: Bool
-        if let startedReceivedAt {
-          early = Date().timeIntervalSince(startedReceivedAt) < 1.0
-        } else {
-          early = true
-        }
-        if early {
-          webKitInterruptionConsumed = true
-          return
-        }
-      }
+      // No native session is ever activated, so WebKit
+      // opening the mic cannot interrupt a keyboard session.
+      // Any interruption notification that arrives is real
+      // (call, alarm, Siri). With no active session the
+      // system may not post these to us at all; the page's
+      // track-ended / ctx-interrupted path still finalizes
+      // the partial recording in that case.
       interrupted = true
-      // Safe-stop: the page still answers stopRec (or the
-      // fallback timer finalizes), and the partial recording is
-      // transcribed. Releasing the duck will fail while a call
-      // owns the session; the debt is kept for the next
-      // recording instead of unducking music over the call.
       stop()
     case .ended:
       // Never reopen the mic automatically after an
@@ -464,7 +349,6 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
     let data = pcm
     let wasInterrupted = interrupted
     teardownCapture()
-    scheduleSessionRelease()
     if wasInterrupted && data.isEmpty {
       onStateChange?(.blocked("录音被中断，未录到内容"))
       return
@@ -490,15 +374,11 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
   private func fail(_ message: String) {
     guard isRecording else { return }
     teardownCapture()
-    // Other audio ducked for a recording that never happened
-    // is still owed its release.
-    scheduleSessionRelease()
     onStateChange?(.failed(message))
   }
 
-  /// Stop capture machinery. Does not touch the audio session;
-  /// that is scheduleSessionRelease's job, because the correct
-  /// ending depends on whether WebKit has released yet.
+  /// Stop capture machinery. The native audio session is
+  /// never touched (see header).
   private func teardownCapture() {
     isRecording = false
     stopping = false
@@ -515,109 +395,6 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
     webView = nil
   }
 
-  /// Release the keyboard audio session, lifting the duck so
-  /// other audio returns to full volume.
-  ///
-  /// Callers invoke this on the released signal, on finish, on
-  /// cancel and on fail; the first invocation schedules, later
-  /// ones are no-ops while a release is pending. After
-  /// releaseDelay the session WebKit interrupted is reclaimed
-  /// by re-activating it and deactivated with
-  /// .notifyOthersOnDeactivation (kept harmless: if the other
-  /// app was paused after all, the notification is its only
-  /// chance to resume; device tests showed it is usually
-  /// ignored because WebKit, not us, interrupted it).
-  private func scheduleSessionRelease() {
-    // A stale "released" from a previous web view must never
-    // touch the session while a new recording is running:
-    // reactivating the keyboard session mid-recording could
-    // interrupt WebKit's mic. Legitimate callers either have
-    // stopping set (released signal) or have already torn down
-    // capture (finish / cancel / fail).
-    if isRecording && !stopping { return }
-    guard releaseWorkItem == nil else { return }
-    releaseAttempts = 0
-    let gen = generation
-    let work = DispatchWorkItem { [weak self] in
-      guard let self else { return }
-      self.releaseWorkItem = nil
-      // A newer recording superseded this release; its own stop
-      // will pay the debt (start() carried it over).
-      guard self.generation == gen, !self.isRecording else { return }
-      self.attemptRelease(generation: gen)
-    }
-    releaseWorkItem = work
-    DispatchQueue.main.asyncAfter(
-      deadline: .now() + Self.releaseDelay, execute: work)
-  }
-
-  private func attemptRelease(generation gen: Int) {
-    let session = AVAudioSession.sharedInstance()
-    releaseAttempts += 1
-    do {
-      try Self.configureSession(session)
-      // Reclaim the session WebKit interrupted, then deactivate
-      // to lift the duck. If reclaim throws (WebKit/Bluetooth
-      // teardown still owns audio, or a call does), retry once;
-      // a failed release only leaves music ducked until the
-      // next dictation, so no long retry chain is warranted.
-      try session.setActive(true)
-      try session.setActive(false, options: .notifyOthersOnDeactivation)
-    } catch {
-      if releaseAttempts < Self.releaseMaxAttempts {
-        let work = DispatchWorkItem { [weak self] in
-          guard let self else { return }
-          self.releaseWorkItem = nil
-          guard self.generation == gen, !self.isRecording else { return }
-          self.attemptRelease(generation: gen)
-        }
-        releaseWorkItem = work
-        DispatchQueue.main.asyncAfter(
-          deadline: .now() + Self.releaseRetryDelay, execute: work)
-      } else {
-        onResumeDiagnostic?(
-          "duck:释放失败x\(releaseAttempts):\(Self.errorCode(error))"
-            + diagnosticSuffix())
-      }
-      return
-    }
-    releaseOwed = false
-    let suffix = diagnosticSuffix()
-    hadOtherAudio = false
-    onResumeDiagnostic?(
-      "duck:已释放 try=\(releaseAttempts)" + suffix)
-  }
-
-  private func diagnosticSuffix() -> String {
-    var parts = ["other=\(hadOtherAudio ? "Y" : "N")",
-                 "rel=\(webKitReleased ? "Y" : "N")"]
-    if let startSessionError {
-      parts.append("startErr=\(startSessionError)")
-    }
-    return "(" + parts.joined(separator: ",") + ")"
-  }
-
-  private static func errorCode(_ error: Error) -> String {
-    let ns = error as NSError
-    return "\(ns.domain):\(ns.code)"
-  }
-
-  /// Duck handle session configuration, shared by start (duck
-  /// others) and release (lift the duck) so both ends present
-  /// the same category/route to the system. .duckOthers is
-  /// the point of the M4 revision: lower other audio like
-  /// Apple dictation instead of pausing it unresumably.
-  private static func configureSession(_ session: AVAudioSession) throws {
-    var options: AVAudioSession.CategoryOptions = [.duckOthers, .defaultToSpeaker]
-    if #available(iOS 17.0, *) {
-      options.insert(.allowBluetoothHFP)
-      options.insert(.allowBluetoothA2DP)
-    } else {
-      options.insert(.allowBluetooth)
-      options.insert(.allowBluetoothA2DP)
-    }
-    try session.setCategory(.playAndRecord, mode: .default, options: options)
-  }
 
   /// Capture page: getUserMedia -> ScriptProcessor -> linear
   /// downsample to 16 kHz -> PCM16 base64 chunks to native.
@@ -627,8 +404,8 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
   ///
   /// Stop protocol (M4): cleanup stops the tracks, closes the
   /// AudioContext, then posts "released" followed by "stopped".
-  /// Native waits for "released" before releasing its audio
-  /// session (lifting the duck). A track ending on its own, or the context entering
+  /// A track
+  /// ending on its own, or the context entering
   /// the iOS "interrupted" state, also runs cleanup so the
   /// partial recording is finalized instead of hanging.
   private static let captureHTML = """
