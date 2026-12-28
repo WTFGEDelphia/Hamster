@@ -66,7 +66,7 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
       let current = self.statusLabel.text ?? ""
       if current.contains("done") || current.contains("点麦克风")
         || current.contains("ERR") || current.contains("无法听写") {
-        if !current.contains("恢复:") {
+        if !current.contains("duck:") {
           self.statusLabel.text = current + " " + note
         }
       } else {
@@ -109,12 +109,12 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
       setMicRecording(false)
       transientNotice = nil
       showIdleStatus()
-    case .preparing(let pausedOtherAudio):
+    case .preparing(let duckingOtherAudio):
       setMicRecording(true)
       if let note = activeTransientNotice() {
         statusLabel.text = "听写：\(note)"
-      } else if pausedOtherAudio {
-        statusLabel.text = "听写：已暂停其他音频，准备录音…"
+      } else if duckingOtherAudio {
+        statusLabel.text = "听写：已压低其他音频音量，准备录音…"
       } else {
         statusLabel.text = "听写：准备录音…"
       }
