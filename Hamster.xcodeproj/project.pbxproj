@@ -14,7 +14,7 @@
 		C02435B52A0490230080CFB4 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C02435952A0490220080CFB4 /* Preview Assets.xcassets */; };
 		C02C4D982AC105CA00FF91BA /* IntentProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = C02C4D972AC105CA00FF91BA /* IntentProvider.swift */; };
 		C03319DA2A2DFEBB00CE4950 /* AppDelegete.swift in Sources */ = {isa = PBXBuildFile; fileRef = C03319D92A2DFEBB00CE4950 /* AppDelegete.swift */; };
-		D1C7A7122C00000100000003 /* M1CompareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7A7132C00000100000004 /* M1CompareViewController.swift */; };
+		D1C7A7122C00000100000003 /* DictationSettingsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7A7132C00000100000004 /* DictationSettingsViewController.swift */; };
 		C03319DC2A2DFEF700CE4950 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C03319DB2A2DFEF700CE4950 /* SceneDelegate.swift */; };
 		C03319E22A2E1BEA00CE4950 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = C03319E12A2E1BEA00CE4950 /* LaunchScreen.storyboard */; };
 		C03EC39A2B06491E00DB741E /* HamsterKeyboard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C03E803C296D53650083E53A /* HamsterKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -23,6 +23,8 @@
 		C09F6AF72A07FB3900F2EF18 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C02435932A0490220080CFB4 /* Assets.xcassets */; };
 		C0A602B32A185D88000DC924 /* HamsterKeyboardInputViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C000CA9D296EA72600EC5323 /* HamsterKeyboardInputViewController.swift */; };
 		D1C7A7102C00000100000001 /* DictationRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7A7112C00000100000002 /* DictationRecorder.swift */; };
+		D1C7A7142C00000100000005 /* SpeechTranscriberEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7A7152C00000100000006 /* SpeechTranscriberEngine.swift */; };
+		D1C7A7162C00000100000007 /* DictationCorrection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7A7172C00000100000008 /* DictationCorrection.swift */; };
 		C0C7EAEC29E5A236008D4EE1 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0C7EAEF29E5A236008D4EE1 /* InfoPlist.strings */; };
 		C0D672B429F1E0E7002D0439 /* SharedSupport.zip in Copy Rime SharedSupport */ = {isa = PBXBuildFile; fileRef = C0D672B329F1E066002D0439 /* SharedSupport.zip */; };
 		C0D856CC2B026FF6003DB275 /* wanxiang-mini.zip in Copy Rime SharedSupport */ = {isa = PBXBuildFile; fileRef = C0D856CA2B026FDA003DB275 /* wanxiang-mini.zip */; };
@@ -68,6 +70,8 @@
 /* Begin PBXFileReference section */
 		C000CA9D296EA72600EC5323 /* HamsterKeyboardInputViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HamsterKeyboardInputViewController.swift; sourceTree = "<group>"; };
 		D1C7A7112C00000100000002 /* DictationRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationRecorder.swift; sourceTree = "<group>"; };
+		D1C7A7152C00000100000006 /* SpeechTranscriberEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechTranscriberEngine.swift; sourceTree = "<group>"; };
+		D1C7A7172C00000100000008 /* DictationCorrection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationCorrection.swift; sourceTree = "<group>"; };
 		C00749622ABAD48C00C5CD0A /* HamsterFileServer */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = HamsterFileServer; path = Packages/HamsterFileServer; sourceTree = "<group>"; };
 		C00E006C2A1B6AFD00180F81 /* zh */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh; path = zh.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		C01396F92AB499CA0043674A /* RimeSyncIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RimeSyncIntent.swift; sourceTree = "<group>"; };
@@ -78,7 +82,7 @@
 		C02435972A0490220080CFB4 /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C02C4D972AC105CA00FF91BA /* IntentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntentProvider.swift; sourceTree = "<group>"; };
 		C03319D92A2DFEBB00CE4950 /* AppDelegete.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegete.swift; sourceTree = "<group>"; };
-		D1C7A7132C00000100000004 /* M1CompareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = M1CompareViewController.swift; sourceTree = "<group>"; };
+		D1C7A7132C00000100000004 /* DictationSettingsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationSettingsViewController.swift; sourceTree = "<group>"; };
 		C03319DB2A2DFEF700CE4950 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		C03319E12A2E1BEA00CE4950 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		C03E8025296D4F4C0083E53A /* Hamster.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hamster.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -154,7 +158,7 @@
 				C01396F62AB499CA0043674A /* Shortcuts */,
 				C08387EE2A55467900EA8082 /* Assets */,
 				C03319D92A2DFEBB00CE4950 /* AppDelegete.swift */,
-				D1C7A7132C00000100000004 /* M1CompareViewController.swift */,
+				D1C7A7132C00000100000004 /* DictationSettingsViewController.swift */,
 				C03319DB2A2DFEF700CE4950 /* SceneDelegate.swift */,
 			);
 			path = Hamster;
@@ -195,6 +199,8 @@
 				C03E8040296D53650083E53A /* Info.plist */,
 				C000CA9D296EA72600EC5323 /* HamsterKeyboardInputViewController.swift */,
 				D1C7A7112C00000100000002 /* DictationRecorder.swift */,
+				D1C7A7152C00000100000006 /* SpeechTranscriberEngine.swift */,
+				D1C7A7172C00000100000008 /* DictationCorrection.swift */,
 				C03EC3A82B06670F00DB741E /* InfoPlist.strings */,
 			);
 			path = HamsterKeyboard;
@@ -365,7 +371,7 @@
 				C0DA3F422AFB5AE9003E74DA /* RimeDeployBackgroundIntent.swift in Sources */,
 				C03319DC2A2DFEF700CE4950 /* SceneDelegate.swift in Sources */,
 				C03319DA2A2DFEBB00CE4950 /* AppDelegete.swift in Sources */,
-				D1C7A7122C00000100000003 /* M1CompareViewController.swift in Sources */,
+				D1C7A7122C00000100000003 /* DictationSettingsViewController.swift in Sources */,
 				C02C4D982AC105CA00FF91BA /* IntentProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -376,6 +382,8 @@
 			files = (
 				C0A602B32A185D88000DC924 /* HamsterKeyboardInputViewController.swift in Sources */,
 				D1C7A7102C00000100000001 /* DictationRecorder.swift in Sources */,
+				D1C7A7142C00000100000005 /* SpeechTranscriberEngine.swift in Sources */,
+				D1C7A7162C00000100000007 /* DictationCorrection.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

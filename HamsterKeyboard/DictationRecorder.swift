@@ -11,10 +11,8 @@
 //  that workaround: if a future iOS release blocks it, only this
 //  module needs replacing.
 //
-//  M2 scope: recording only. Recognition sits behind the
-//  DictationEngine protocol and is wired up in M3 once the engine
-//  comparison (M1) picks a winner; nothing is inserted into the
-//  document yet.
+//  Recognition sits behind the DictationEngine protocol
+//  (M3: SpeechTranscriberEngine, picked in the M1 comparison).
 //
 
 import AVFoundation

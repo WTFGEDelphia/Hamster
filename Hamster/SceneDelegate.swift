@@ -20,20 +20,22 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate, UISceneDelegate {
       window.rootViewController = HamsterAppDependencyContainer.shared.makeRootController()
       self.window = window
       window.makeKeyAndVisible()
-      // TEMPORARY (M1): SpeechTranscriber comparison page entry.
-      let m1 = UIButton(type: .system)
-      m1.setTitle("M1对照", for: .normal)
-      m1.backgroundColor = UIColor.systemYellow.withAlphaComponent(0.85)
-      m1.setTitleColor(.black, for: .normal)
-      m1.layer.cornerRadius = 8
-      m1.translatesAutoresizingMaskIntoConstraints = false
-      m1.addTarget(self, action: #selector(openM1Compare), for: .touchUpInside)
-      window.addSubview(m1)
+      // Stage-1 M3: 语音听写 settings entry. Floating button for
+      // now; move into the SwiftUI settings list when the
+      // dictation feature graduates from dev-voice.
+      let dictation = UIButton(type: .system)
+      dictation.setTitle("语音听写", for: .normal)
+      dictation.backgroundColor = UIColor.systemBlue.withAlphaComponent(0.9)
+      dictation.setTitleColor(.white, for: .normal)
+      dictation.layer.cornerRadius = 8
+      dictation.translatesAutoresizingMaskIntoConstraints = false
+      dictation.addTarget(self, action: #selector(openDictationSettings), for: .touchUpInside)
+      window.addSubview(dictation)
       NSLayoutConstraint.activate([
-        m1.leadingAnchor.constraint(equalTo: window.leadingAnchor, constant: 12),
-        m1.bottomAnchor.constraint(equalTo: window.safeAreaLayoutGuide.bottomAnchor, constant: -12),
-        m1.widthAnchor.constraint(equalToConstant: 72),
-        m1.heightAnchor.constraint(equalToConstant: 36),
+        dictation.leadingAnchor.constraint(equalTo: window.leadingAnchor, constant: 12),
+        dictation.bottomAnchor.constraint(equalTo: window.safeAreaLayoutGuide.bottomAnchor, constant: -12),
+        dictation.widthAnchor.constraint(equalToConstant: 88),
+        dictation.heightAnchor.constraint(equalToConstant: 36),
       ])
     }
 
@@ -145,8 +147,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate, UISceneDelegate {
 
 
 extension SceneDelegate {
-  @objc func openM1Compare() {
-    let vc = UINavigationController(rootViewController: M1CompareViewController())
+  @objc func openDictationSettings() {
+    let vc = UINavigationController(rootViewController: DictationSettingsViewController())
     window?.rootViewController?.present(vc, animated: true)
   }
 }
