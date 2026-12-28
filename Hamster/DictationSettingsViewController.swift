@@ -2,10 +2,12 @@
 //  DictationSettingsViewController.swift
 //  Hamster
 //
-//  Stage-1 M3 (dev-voice): 语音听写 settings page. The keyboard
-//  extension transcribes with SpeechTranscriber (zh_CN) but does
-//  not download model assets itself; this page shows asset and
-//  permission status and performs the one-time asset download.
+//  Stage-1 M3 (dev-voice): 语音听写 settings page. Shows asset
+//  and permission status and performs the main app's own asset
+//  download. NOTE (fei device test 2026-12-28): AssetInventory
+//  registers assets per bundle, so this page showing 已下载 does
+//  not cover the keyboard extension; the extension reserves and
+//  downloads its own registration on first dictation.
 //  Replaces the temporary M1 comparison page.
 //
 
@@ -35,9 +37,9 @@ final class DictationSettingsViewController: UIViewController {
     guideLabel.textColor = .secondaryLabel
     guideLabel.text = """
       使用方法：
-      1. 先在本页下载中文识别资产（仅首次需要联网，之后离线可用）。
-      2. 系统设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 仓，并开启「允许完全访问」。
-      3. 在任意输入框切换到仓键盘，点工具栏麦克风键开始录音，再点一次停止，识别结果自动填入。
+      1. 系统设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 仓，并开启「允许完全访问」。
+      2. 在任意输入框切换到仓键盘，点工具栏麦克风键开始录音，再点一次停止，识别结果自动填入。
+      3. 中文识别资产按 App 与键盘扩展分别登记：本页的下载只登记主 App，键盘首次听写时会自动下载自己的一份（状态条显示进度，需联网一次，之后离线可用）。
       """
 
     let stack = UIStackView(arrangedSubviews: [statusLabel, downloadButton, guideLabel])

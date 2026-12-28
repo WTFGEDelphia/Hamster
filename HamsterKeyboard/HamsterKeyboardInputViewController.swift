@@ -23,7 +23,7 @@ import UIKit
 public class HamsterKeyboardInputViewController: KeyboardInputViewController {
   private let statusLabel = UILabel()
   private var recorder: DictationRecorder?
-  private let engine: DictationEngine = SpeechTranscriberEngine()
+  private let engine = SpeechTranscriberEngine()
   private var transcribeTask: Task<Void, Never>?
 
   override public func viewDidLoad() {
@@ -94,6 +94,11 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
   private func transcribe(_ recording: DictationRecording) {
     statusLabel.text = "听写：识别中…"
     let engine = self.engine
+    // Asset download progress (first use in the extension) and
+    // other engine notes land on the status strip.
+    engine.onStatus = { [weak self] note in
+      DispatchQueue.main.async { self?.statusLabel.text = note }
+    }
     transcribeTask = Task { [weak self] in
       let start = Date()
       do {
