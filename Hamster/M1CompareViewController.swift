@@ -83,8 +83,16 @@ final class M1CompareViewController: UIViewController, UIDocumentPickerDelegate 
     for url in urls {
       let name = url.lastPathComponent
       let start = Date()
+      // Hold security-scoped access for the whole transcription and
+      // feed SpeechAnalyzer a local temp copy: picker URLs (and
+      // iCloud placeholders) can fail ExtAudioFileOpenURL otherwise
+      // (6 of 24 files on device, avfaudio 2003334207).
+      let accessed = url.startAccessingSecurityScopedResource()
+      defer { if accessed { url.stopAccessingSecurityScopedResource() } }
       do {
-        let text = try await transcribe(url)
+        let local = try await prepareLocalCopy(url)
+        defer { try? FileManager.default.removeItem(at: local) }
+        let text = try await transcribe(local)
         let elapsed = Date().timeIntervalSince(start)
         results.append(["file": name, "text": text, "seconds": elapsed])
         log("\(name) [\(String(format: "%.2f", elapsed))s] \(text)")
@@ -95,6 +103,54 @@ final class M1CompareViewController: UIViewController, UIDocumentPickerDelegate 
       }
     }
     log("全部完成 \(results.count) 条。点「复制 JSON 结果」发给 Kevin。")
+  }
+
+  /// Copy a picked file into the temp directory, downloading it
+  /// first if it is an iCloud placeholder. Throws with the reason
+  /// logged when the copy cannot be made.
+  private func prepareLocalCopy(_ url: URL) async throws -> URL {
+    let fm = FileManager.default
+    let values = try? url.resourceValues(forKeys: [
+      .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey,
+    ])
+    if values?.isUbiquitousItem == true,
+      values?.ubiquitousItemDownloadingStatus != .current
+    {
+      log("\(url.lastPathComponent) 是 iCloud 占位文件，下载中…")
+      do {
+        try fm.startDownloadingUbiquitousItem(at: url)
+      } catch {
+        log("\(url.lastPathComponent) iCloud 下载启动失败: \(error)")
+        throw error
+      }
+      // Wait up to 60s for the download to land.
+      for _ in 0..<120 {
+        let status = (try? url.resourceValues(
+          forKeys: [.ubiquitousItemDownloadingStatusKey]))?
+          .ubiquitousItemDownloadingStatus
+        if status == .current { break }
+        try await Task.sleep(nanoseconds: 500_000_000)
+      }
+      let status = (try? url.resourceValues(
+        forKeys: [.ubiquitousItemDownloadingStatusKey]))?
+        .ubiquitousItemDownloadingStatus
+      if status != .current {
+        log("\(url.lastPathComponent) iCloud 下载未完成（status=\(String(describing: status))），仍尝试复制")
+      }
+    }
+    let dest = fm.temporaryDirectory.appendingPathComponent(
+      "m1compare-\(UUID().uuidString)-\(url.lastPathComponent)")
+    do {
+      try fm.copyItem(at: url, to: dest)
+    } catch {
+      log("\(url.lastPathComponent) 复制到临时目录失败: \(error)")
+      throw error
+    }
+    let size = (try? fm.attributesOfItem(atPath: dest.path)[.size] as? Int) ?? 0
+    if size == 0 {
+      log("\(url.lastPathComponent) 复制后大小为 0，文件可能未下载完整")
+    }
+    return dest
   }
 
   @available(iOS 26.0, *)
