@@ -10,6 +10,10 @@
 //  to SpeechTranscriberEngine (main engine per the M1
 //  comparison), the result passes the DictationCorrection
 //  proper-noun table, and is inserted via textDocumentProxy.
+//  M4: status strip also shows preparing (other audio being
+//  paused), blocked (call in progress / interrupted with no
+//  audio), transient route-change notes, and keeps an
+//  interruption note visible through transcription.
 //  The single-line status strip shows ready / recording /
 //  transcribing / done / error. avail + fullAccess stay visible
 //  during the debug period; drop them for the formal release.
@@ -26,6 +30,11 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
   private let engine = SpeechTranscriberEngine()
   private let fallbackEngine = TinyASREngine()
   private var transcribeTask: Task<Void, Never>?
+  /// Transient mid-recording note (route change) shown on the
+  /// status strip until it expires; the recorder tick would
+  /// otherwise overwrite it within 0.2 s.
+  private var transientNotice: String?
+  private var transientNoticeUntil: Date?
 
   override public func viewDidLoad() {
     super.viewDidLoad()
@@ -48,6 +57,12 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
     let recorder = DictationRecorder(hostView: view)
     recorder.onStateChange = { [weak self] state in
       self?.handleRecorderState(state)
+    }
+    recorder.onNotice = { [weak self] note in
+      guard let self else { return }
+      self.transientNotice = note
+      self.transientNoticeUntil = Date().addingTimeInterval(3)
+      self.statusLabel.text = "听写：\(note)"
     }
     self.recorder = recorder
     onMicButtonTap = { [weak self] in
@@ -77,23 +92,55 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
     switch state {
     case .idle:
       setMicRecording(false)
+      transientNotice = nil
       showIdleStatus()
+    case .preparing(let pausedOtherAudio):
+      setMicRecording(true)
+      if let note = activeTransientNotice() {
+        statusLabel.text = "听写：\(note)"
+      } else if pausedOtherAudio {
+        statusLabel.text = "听写：已暂停其他音频，准备录音…"
+      } else {
+        statusLabel.text = "听写：准备录音…"
+      }
     case .recording(let elapsed):
       setMicRecording(true)
-      statusLabel.text = String(
-        format: "听写：录音中 %.1fs 点麦克风停止 avail %.0fMB",
-        elapsed, availMB())
+      if let note = activeTransientNotice() {
+        statusLabel.text = String(
+          format: "听写：%@ %.1fs 点麦克风停止", note, elapsed)
+      } else {
+        statusLabel.text = String(
+          format: "听写：录音中 %.1fs 点麦克风停止 avail %.0fMB",
+          elapsed, availMB())
+      }
     case .finished(let recording):
       setMicRecording(false)
+      transientNotice = nil
       transcribe(recording)
+    case .blocked(let message):
+      setMicRecording(false)
+      transientNotice = nil
+      statusLabel.text = "听写：\(message)"
     case .failed(let message):
       setMicRecording(false)
+      transientNotice = nil
       statusLabel.text = "听写：ERR \(message)"
     }
   }
 
+  private func activeTransientNotice() -> String? {
+    guard let transientNotice, let transientNoticeUntil,
+      Date() < transientNoticeUntil
+    else { return nil }
+    return transientNotice
+  }
+
   private func transcribe(_ recording: DictationRecording) {
-    statusLabel.text = "听写：识别中…"
+    if let notice = recording.notice {
+      statusLabel.text = "听写：\(notice)，识别中…"
+    } else {
+      statusLabel.text = "听写：识别中…"
+    }
     let engine = self.engine
     // Asset download progress (first use in the extension) and
     // other engine notes land on the status strip.
@@ -151,9 +198,10 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
       await MainActor.run {
         guard let self, !Task.isCancelled else { return }
         self.insertDictation(text)
+        let marker = recording.notice == nil ? "" : "（中断已录部分）"
         self.statusLabel.text = String(
-          format: "听写：done %@ %d字 %.2fs avail %.0fMB",
-          engineName, text.count, elapsed, self.availMB())
+          format: "听写：done %@ %d字 %.2fs avail %.0fMB%@",
+          engineName, text.count, elapsed, self.availMB(), marker)
         self.transcribeTask = nil
       }
     }

@@ -36,7 +36,7 @@ public enum DictationCorrectionStore {
   public static let presets: [DictationCorrectionRule] = [
     DictationCorrectionRule(
       correct: "SideStore",
-      wrongs: ["SStor", "Dance", "Sad Store", "Set Store", "Sat Store"]),
+      wrongs: ["SStor", "Dance", "Sad Store", "Set Store", "Sat Store", "Silence"]),
     DictationCorrectionRule(correct: "Hamster", wrongs: ["詹姆斯特尔"]),
     DictationCorrectionRule(correct: "tg-monitor-bot", wrongs: ["materboat"]),
     DictationCorrectionRule(correct: "digest", wrongs: ["Begister", "Register"]),
