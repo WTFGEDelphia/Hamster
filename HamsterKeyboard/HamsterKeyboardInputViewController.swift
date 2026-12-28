@@ -35,6 +35,9 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
   /// otherwise overwrite it within 0.2 s.
   private var transientNotice: String?
   private var transientNoticeUntil: Date?
+  /// Resume diagnostic that arrived while transcription was
+  /// still running; appended to the done line.
+  private var pendingResumeNote: String?
 
   override public func viewDidLoad() {
     super.viewDidLoad()
@@ -57,6 +60,18 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
     let recorder = DictationRecorder(hostView: view)
     recorder.onStateChange = { [weak self] state in
       self?.handleRecorderState(state)
+    }
+    recorder.onResumeDiagnostic = { [weak self] note in
+      guard let self else { return }
+      let current = self.statusLabel.text ?? ""
+      if current.contains("done") || current.contains("点麦克风")
+        || current.contains("ERR") || current.contains("无法听写") {
+        if !current.contains("恢复:") {
+          self.statusLabel.text = current + " " + note
+        }
+      } else {
+        self.pendingResumeNote = note
+      }
     }
     recorder.onNotice = { [weak self] note in
       guard let self else { return }
@@ -199,9 +214,11 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
         guard let self, !Task.isCancelled else { return }
         self.insertDictation(text)
         let marker = recording.notice == nil ? "" : "（中断已录部分）"
+        let resume = self.pendingResumeNote.map { " " + $0 } ?? ""
+        self.pendingResumeNote = nil
         self.statusLabel.text = String(
-          format: "听写：done %@ %d字 %.2fs avail %.0fMB%@",
-          engineName, text.count, elapsed, self.availMB(), marker)
+          format: "听写：done %@ %d字 %.2fs avail %.0fMB%@%@",
+          engineName, text.count, elapsed, self.availMB(), marker, resume)
         self.transcribeTask = nil
       }
     }

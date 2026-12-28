@@ -33,13 +33,22 @@
 //       re-activate the keyboard session to reclaim it, then
 //       deactivate with .notifyOthersOnDeactivation so the
 //       paused app resumes.
-//  The full sequence only runs when other audio was playing at
-//  start (or a resume is still owed from an earlier recording);
-//  otherwise recording starts immediately and the session ends
-//  with a plain notify. Cost when audio is playing: recording
-//  starts ~0.25 s later (pause settle) and the other app resumes
-//  ~0.5 s after stop. An app that ignores the resume
-//  notification stays paused; that is the accepted default.
+//  The pause-settle delay only runs when other audio was
+//  playing at start (or a resume is still owed); otherwise
+//  recording starts immediately. The reclaim+notify ending,
+//  however, ALWAYS waits reclaimDelay after stop and retries
+//  on failure: device testing (2026-12-28, Bluetooth earbuds,
+//  two music apps) showed music staying paused, and the code
+//  had three silent failure points -- reclaim setActive(true)
+//  throwing was swallowed with no retry, the no-debt path
+//  notified immediately while WebKit's session was still
+//  tearing down (notification swallowed), and 0.5 s was not
+//  enough for Bluetooth HFP teardown. The outcome is reported
+//  via onResumeDiagnostic and shown on the status strip.
+//  Cost when audio is playing: recording starts ~0.25 s later
+//  and the other app resumes ~1 s after stop. An app that
+//  ignores the resume notification stays paused; that is the
+//  accepted default.
 //
 
 import AVFoundation
@@ -86,6 +95,10 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
   /// Transient mid-recording notes (audio route changes). The
   /// host shows them briefly without stopping the recording.
   public var onNotice: ((String) -> Void)?
+  /// Outcome of the resume sequence after a recording stops
+  /// (notified / reclaim failed after retries), for the status
+  /// strip. Diagnostic for the M4 music-resume device tests.
+  public var onResumeDiagnostic: ((String) -> Void)?
   public private(set) var isRecording = false
 
   /// Hard cap per dictation; reaching it stops and keeps the audio.
@@ -97,7 +110,13 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
   private static let pauseSettleDelay: TimeInterval = 0.25
   /// Wait after WebKit reports released before reclaiming the
   /// keyboard session and notifying others to resume.
-  private static let reclaimDelay: TimeInterval = 0.5
+  private static let reclaimDelay: TimeInterval = 1.0
+  /// Reclaim retries: WebKit's session (especially Bluetooth
+  /// HFP teardown) may still own audio when the first reclaim
+  /// attempt runs; setActive(true) then throws. Retry instead
+  /// of silently keeping the debt forever.
+  private static let reclaimMaxAttempts = 4
+  private static let reclaimRetryDelay: TimeInterval = 0.7
 
   private weak var hostView: UIView?
   private var webView: WKWebView?
@@ -133,6 +152,12 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
   /// Bumped on every start; a scheduled resume from an older
   /// recording must never fire into a newer one.
   private var generation = 0
+  private var reclaimAttempts = 0
+  /// Error from activating the keyboard session at start, if
+  /// any (previously swallowed by try?). Included in the
+  /// resume diagnostic: if activation failed, the pause was
+  /// WebKit's doing, not ours.
+  private var startSessionError: String?
 
   /// Created lazily on first mic tap so keyboard appearance is
   /// not delayed by CallKit's initial call-state retrieval.
@@ -196,13 +221,25 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
     // resume counts as other audio: it is paused, so the flag
     // alone would read false and the debt would be forgotten.
     hadOtherAudio = session.isOtherAudioPlaying || resumeOwed
-    // Non-mixable record session: no .mixWithOthers (would let
-    // the other app keep playing under the recording) and no
+    // Non-mixable session: no .mixWithOthers (would let the
+    // other app keep playing under the recording) and no
     // .duckOthers (ducking is not pausing). Activating it pauses
     // other audio resumably; WebKit opening the mic afterwards
     // interrupts this session, which the stop sequence reclaims.
-    try? session.setCategory(.record, mode: .measurement, options: [])
-    try? session.setActive(true)
+    // Category is .playAndRecord, not .record: a record-only
+    // session has no output route, so reclaiming it under
+    // Bluetooth earbuds reroutes audio and the resume
+    // notification can be lost in the route change; playAndRecord
+    // with Bluetooth options keeps the route stable. (Our
+    // session is a pause/resume handle only; the mic itself is
+    // WebKit's.)
+    startSessionError = nil
+    do {
+      try Self.configureSession(session)
+      try session.setActive(true)
+    } catch {
+      startSessionError = Self.errorCode(error)
+    }
     if hadOtherAudio {
       resumeOwed = true
     }
@@ -518,17 +555,14 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
   /// End the keyboard audio session, notifying other apps to
   /// resume if we paused them.
   ///
-  /// Owed-resume path: wait reclaimDelay after WebKit released
-  /// (callers invoke this on the released signal, on finish, on
+  /// Callers invoke this on the released signal, on finish, on
   /// cancel and on fail; the first invocation schedules, later
-  /// ones are no-ops while a resume is pending), then reclaim
-  /// the interrupted session by re-activating it and deactivate
-  /// with .notifyOthersOnDeactivation. Deactivating while still
-  /// interrupted would send no notification at all.
-  ///
-  /// No-debt path: reclaim and deactivate immediately; nobody is
-  /// waiting, but ending from a reclaimed session keeps the
-  /// session state clean for the next recording.
+  /// ones are no-ops while a resume is pending. After
+  /// reclaimDelay the interrupted session is reclaimed by
+  /// re-activating it and deactivated with
+  /// .notifyOthersOnDeactivation, retrying on failure.
+  /// Deactivating while still interrupted would send no
+  /// notification at all.
   private func scheduleResumeNotification() {
     // A stale "released" from a previous web view must never
     // touch the session while a new recording is running:
@@ -537,11 +571,15 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
     // stopping set (released signal) or have already torn down
     // capture (finish / cancel / fail / pending-start stop).
     if isRecording && !stopping { return }
-    guard resumeOwed else {
-      reclaimAndNotify()
-      return
-    }
     guard releaseWorkItem == nil else { return }
+    // Always wait reclaimDelay, even with no resume debt:
+    // isOtherAudioPlaying can read false in the extension
+    // while music is in fact playing (and then paused by
+    // WebKit), and notifying immediately -- while WebKit's
+    // session is still tearing down -- gets the notification
+    // swallowed. The delay costs nothing when nobody is
+    // waiting: transcription proceeds in parallel.
+    reclaimAttempts = 0
     let gen = generation
     let work = DispatchWorkItem { [weak self] in
       guard let self else { return }
@@ -549,28 +587,79 @@ public final class DictationRecorder: NSObject, WKScriptMessageHandler, WKUIDele
       // A newer recording superseded this resume; its own stop
       // will pay the debt (start() carried it over).
       guard self.generation == gen, !self.isRecording else { return }
-      self.reclaimAndNotify()
+      self.attemptReclaim(generation: gen)
     }
     releaseWorkItem = work
     DispatchQueue.main.asyncAfter(
       deadline: .now() + Self.reclaimDelay, execute: work)
   }
 
-  private func reclaimAndNotify() {
+  private func attemptReclaim(generation gen: Int) {
     let session = AVAudioSession.sharedInstance()
+    reclaimAttempts += 1
     do {
-      try session.setCategory(.record, mode: .measurement, options: [])
+      try Self.configureSession(session)
       // Reclaim the session WebKit interrupted. If this throws
-      // (e.g. a call still owns audio), do not deactivate with
-      // notify: from an interrupted session that notification
-      // is never delivered, and the debt must stay owed.
+      // (WebKit/Bluetooth teardown still owns audio, or a call
+      // does), do not deactivate with notify: from an
+      // interrupted session that notification is never
+      // delivered. Retry a few times instead of silently
+      // keeping the debt (the original M4 bug: music stayed
+      // paused with no trace).
       try session.setActive(true)
+      try session.setActive(false, options: .notifyOthersOnDeactivation)
     } catch {
+      if reclaimAttempts < Self.reclaimMaxAttempts {
+        let work = DispatchWorkItem { [weak self] in
+          guard let self else { return }
+          self.releaseWorkItem = nil
+          guard self.generation == gen, !self.isRecording else { return }
+          self.attemptReclaim(generation: gen)
+        }
+        releaseWorkItem = work
+        DispatchQueue.main.asyncAfter(
+          deadline: .now() + Self.reclaimRetryDelay, execute: work)
+      } else {
+        onResumeDiagnostic?(
+          "恢复:夺回失败x\(reclaimAttempts):\(Self.errorCode(error))"
+            + diagnosticSuffix())
+      }
       return
     }
-    try? session.setActive(false, options: .notifyOthersOnDeactivation)
     resumeOwed = false
+    let suffix = diagnosticSuffix()
     hadOtherAudio = false
+    onResumeDiagnostic?(
+      "恢复:已通知 try=\(reclaimAttempts)" + suffix)
+  }
+
+  private func diagnosticSuffix() -> String {
+    var parts = ["other=\(hadOtherAudio ? "Y" : "N")",
+                 "rel=\(webKitReleased ? "Y" : "N")"]
+    if let startSessionError {
+      parts.append("startErr=\(startSessionError)")
+    }
+    return "(" + parts.joined(separator: ",") + ")"
+  }
+
+  private static func errorCode(_ error: Error) -> String {
+    let ns = error as NSError
+    return "\(ns.domain):\(ns.code)"
+  }
+
+  /// Pause/resume handle session configuration, shared by
+  /// start (pause others) and reclaim (notify resume) so both
+  /// ends present the same category/route to the system.
+  private static func configureSession(_ session: AVAudioSession) throws {
+    var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker]
+    if #available(iOS 17.0, *) {
+      options.insert(.allowBluetoothHFP)
+      options.insert(.allowBluetoothA2DP)
+    } else {
+      options.insert(.allowBluetooth)
+      options.insert(.allowBluetoothA2DP)
+    }
+    try session.setCategory(.playAndRecord, mode: .default, options: options)
   }
 
   /// Capture page: getUserMedia -> ScriptProcessor -> linear
