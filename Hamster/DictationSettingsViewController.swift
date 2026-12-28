@@ -22,6 +22,9 @@ final class DictationSettingsViewController: UIViewController {
   private let statusLabel = UILabel()
   private let downloadButton = UIButton(type: .system)
   private let correctionsButton = UIButton(type: .system)
+  private let fallbackLabel = UILabel()
+  private let copyModelButton = UIButton(type: .system)
+  private let forceFallbackSwitch = UISwitch()
   private let guideLabel = UILabel()
 
   override func viewDidLoad() {
@@ -40,6 +43,21 @@ final class DictationSettingsViewController: UIViewController {
     correctionsButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
     correctionsButton.addTarget(
       self, action: #selector(openCorrections), for: .touchUpInside)
+    fallbackLabel.numberOfLines = 0
+    fallbackLabel.font = .systemFont(ofSize: 15)
+    copyModelButton.setTitle("复制备引擎模型到共享容器", for: .normal)
+    copyModelButton.titleLabel?.font = .systemFont(ofSize: 17, weight: .semibold)
+    copyModelButton.addTarget(
+      self, action: #selector(copyFallbackModel), for: .touchUpInside)
+    forceFallbackSwitch.isOn = DictationSettings.forceFallbackEngine
+    forceFallbackSwitch.addTarget(
+      self, action: #selector(forceFallbackChanged), for: .valueChanged)
+    let forceLabel = UILabel()
+    forceLabel.text = "强制使用备引擎（TinyASR）"
+    forceLabel.font = .systemFont(ofSize: 15)
+    let forceRow = UIStackView(arrangedSubviews: [forceLabel, forceFallbackSwitch])
+    forceRow.axis = .horizontal
+    forceRow.spacing = 12
     guideLabel.numberOfLines = 0
     guideLabel.font = .systemFont(ofSize: 14)
     guideLabel.textColor = .secondaryLabel
@@ -49,10 +67,14 @@ final class DictationSettingsViewController: UIViewController {
       2. 在任意输入框切换到仓键盘，点工具栏麦克风键开始录音，再点一次停止，识别结果自动填入。
       3. 中文识别资产按 App 与键盘扩展分别登记：本页的下载只登记主 App，键盘首次听写时会自动下载自己的一份（状态条显示进度，需联网一次，之后离线可用）。
       4. 听写纠正表：把多个错误听写映射到一个正确单词，保存后键盘下次听写立即生效，可无限添加。
+      5. 备引擎 TinyASR：主引擎识别失败时自动切换重跑同一段录音；模型随主 App 分发，打开本页会自动复制到共享容器供键盘读取。「强制使用备引擎」打开后跳过主引擎，用于验证备引擎路径。
       """
 
     let stack = UIStackView(
-      arrangedSubviews: [statusLabel, downloadButton, correctionsButton, guideLabel])
+      arrangedSubviews: [
+        statusLabel, downloadButton, correctionsButton,
+        fallbackLabel, copyModelButton, forceRow, guideLabel,
+      ])
     stack.axis = .vertical
     stack.spacing = 20
     stack.translatesAutoresizingMaskIntoConstraints = false
@@ -63,6 +85,26 @@ final class DictationSettingsViewController: UIViewController {
       stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
     ])
     refreshStatus()
+    // M3.5: opening this page ensures the fallback model is in
+    // the App Group container for the keyboard extension.
+    let copyResult = DictationSettings.copyFallbackModelFromBundle()
+    refreshFallbackStatus(note: copyResult)
+  }
+
+  private func refreshFallbackStatus(note: String? = nil) {
+    let ready = DictationSettings.fallbackModelReady
+    var text = "备引擎 TinyASR 模型：\(ready ? "已就绪" : "未就绪")"
+    if let note { text += "\n\(note)" }
+    fallbackLabel.text = text
+  }
+
+  @objc private func copyFallbackModel() {
+    let result = DictationSettings.copyFallbackModelFromBundle()
+    refreshFallbackStatus(note: result)
+  }
+
+  @objc private func forceFallbackChanged() {
+    DictationSettings.forceFallbackEngine = forceFallbackSwitch.isOn
   }
 
   @objc private func close() { dismiss(animated: true) }

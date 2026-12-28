@@ -24,6 +24,7 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
   private let statusLabel = UILabel()
   private var recorder: DictationRecorder?
   private let engine = SpeechTranscriberEngine()
+  private let fallbackEngine = TinyASREngine()
   private var transcribeTask: Task<Void, Never>?
 
   override public func viewDidLoad() {
@@ -99,27 +100,61 @@ public class HamsterKeyboardInputViewController: KeyboardInputViewController {
     engine.onStatus = { [weak self] note in
       DispatchQueue.main.async { self?.statusLabel.text = note }
     }
+    let fallbackEngine = self.fallbackEngine
     transcribeTask = Task { [weak self] in
       let start = Date()
-      do {
-        let raw = try await engine.transcribe(pcm: recording.pcm)
-        let text = DictationCorrection.apply(raw)
-        let elapsed = Date().timeIntervalSince(start)
-        await MainActor.run {
-          guard let self, !Task.isCancelled else { return }
-          self.insertDictation(text)
-          self.statusLabel.text = String(
-            format: "听写：done %d字 %.2fs avail %.0fMB",
-            text.count, elapsed, self.availMB())
-          self.transcribeTask = nil
+      // M3.5: SpeechTranscriber first; on failure automatically
+      // rerun the same recording on TinyASR. The main-app
+      // force-fallback switch skips the main engine entirely
+      // (on-device verification of the fallback path).
+      var engineName = "主引擎"
+      var raw: String?
+      var mainError: Error?
+      if DictationSettings.forceFallbackEngine {
+        engineName = "备引擎(强制)"
+      } else {
+        do {
+          raw = try await engine.transcribe(pcm: recording.pcm)
+        } catch {
+          mainError = error
         }
-      } catch {
-        await MainActor.run {
-          guard let self, !Task.isCancelled else { return }
-          // Fail loudly, insert nothing.
-          self.statusLabel.text = "听写：ERR \(error)"
-          self.transcribeTask = nil
+      }
+      if raw == nil {
+        if mainError != nil {
+          await MainActor.run {
+            self?.statusLabel.text = "听写：主引擎失败，备引擎识别中…"
+          }
+          engineName = "备引擎"
         }
+        do {
+          raw = try await fallbackEngine.transcribe(pcm: recording.pcm)
+        } catch {
+          let fallbackError = error
+          await MainActor.run {
+            guard let self, !Task.isCancelled else { return }
+            // Fail loudly, insert nothing. Both errors shown
+            // when the fallback was reached via main failure.
+            if let mainError {
+              self.statusLabel.text =
+                "听写：ERR 主引擎[\(mainError)] 备引擎[\(fallbackError)]"
+            } else {
+              self.statusLabel.text = "听写：ERR \(fallbackError)"
+            }
+            self.transcribeTask = nil
+          }
+          return
+        }
+      }
+      guard let raw else { return }
+      let text = DictationCorrection.apply(raw)
+      let elapsed = Date().timeIntervalSince(start)
+      await MainActor.run {
+        guard let self, !Task.isCancelled else { return }
+        self.insertDictation(text)
+        self.statusLabel.text = String(
+          format: "听写：done %@ %d字 %.2fs avail %.0fMB",
+          engineName, text.count, elapsed, self.availMB())
+        self.transcribeTask = nil
       }
     }
   }

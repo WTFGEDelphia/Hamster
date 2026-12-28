@@ -26,6 +26,12 @@
 		D1C7A7142C00000100000005 /* SpeechTranscriberEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7A7152C00000100000006 /* SpeechTranscriberEngine.swift */; };
 		D1C7A7182C00000100000009 /* DictationCorrection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7A7172C00000100000008 /* DictationCorrection.swift */; };
 		D1C7A7162C00000100000007 /* DictationCorrection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7A7172C00000100000008 /* DictationCorrection.swift */; };
+		D1C7A7202C00000100000010 /* TinyASREngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7A7212C00000100000011 /* TinyASREngine.swift */; };
+		D1C7A7222C00000100000012 /* DictationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7A7232C00000100000013 /* DictationSettings.swift */; };
+		D1C7A7242C00000100000014 /* DictationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C7A7232C00000100000013 /* DictationSettings.swift */; };
+		D1C7A7252C00000100000015 /* libtinyasr.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D1C7A7262C00000100000016 /* libtinyasr.a */; };
+		D1C7A7272C00000100000017 /* tinyasr-zh.tzf in Resources */ = {isa = PBXBuildFile; fileRef = D1C7A7282C00000100000018 /* tinyasr-zh.tzf */; };
+		D1C7A7292C00000100000019 /* silero_vad.onnx in Resources */ = {isa = PBXBuildFile; fileRef = D1C7A72A2C0000010000001A /* silero_vad.onnx */; };
 		C0C7EAEC29E5A236008D4EE1 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0C7EAEF29E5A236008D4EE1 /* InfoPlist.strings */; };
 		C0D672B429F1E0E7002D0439 /* SharedSupport.zip in Copy Rime SharedSupport */ = {isa = PBXBuildFile; fileRef = C0D672B329F1E066002D0439 /* SharedSupport.zip */; };
 		C0D856CC2B026FF6003DB275 /* wanxiang-mini.zip in Copy Rime SharedSupport */ = {isa = PBXBuildFile; fileRef = C0D856CA2B026FDA003DB275 /* wanxiang-mini.zip */; };
@@ -73,6 +79,10 @@
 		D1C7A7112C00000100000002 /* DictationRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationRecorder.swift; sourceTree = "<group>"; };
 		D1C7A7152C00000100000006 /* SpeechTranscriberEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechTranscriberEngine.swift; sourceTree = "<group>"; };
 		D1C7A7172C00000100000008 /* DictationCorrection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationCorrection.swift; sourceTree = "<group>"; };
+		D1C7A7212C00000100000011 /* TinyASREngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TinyASREngine.swift; sourceTree = "<group>"; };
+		D1C7A7232C00000100000013 /* DictationSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationSettings.swift; sourceTree = "<group>"; };
+		D1C7A7262C00000100000016 /* libtinyasr.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; name = libtinyasr.a; path = Vendor/libtinyasr.a; sourceTree = "<group>"; };
+		D1C7A72B2C0000010000001B /* tinyasr.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = tinyasr.h; path = Vendor/tinyasr.h; sourceTree = "<group>"; };
 		C00749622ABAD48C00C5CD0A /* HamsterFileServer */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = HamsterFileServer; path = Packages/HamsterFileServer; sourceTree = "<group>"; };
 		C00E006C2A1B6AFD00180F81 /* zh */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh; path = zh.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		C01396F92AB499CA0043674A /* RimeSyncIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RimeSyncIntent.swift; sourceTree = "<group>"; };
@@ -84,6 +94,8 @@
 		C02C4D972AC105CA00FF91BA /* IntentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntentProvider.swift; sourceTree = "<group>"; };
 		C03319D92A2DFEBB00CE4950 /* AppDelegete.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegete.swift; sourceTree = "<group>"; };
 		D1C7A7132C00000100000004 /* DictationSettingsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationSettingsViewController.swift; sourceTree = "<group>"; };
+		D1C7A7282C00000100000018 /* tinyasr-zh.tzf */ = {isa = PBXFileReference; lastKnownFileType = file; path = tinyasr-zh.tzf; sourceTree = "<group>"; };
+		D1C7A72A2C0000010000001A /* silero_vad.onnx */ = {isa = PBXFileReference; lastKnownFileType = file; path = silero_vad.onnx; sourceTree = "<group>"; };
 		C03319DB2A2DFEF700CE4950 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		C03319E12A2E1BEA00CE4950 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		C03E8025296D4F4C0083E53A /* Hamster.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Hamster.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -125,6 +137,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C00C26B72B0698E300E92F89 /* HamsterKeyboardKit in Frameworks */,
+				D1C7A7252C00000100000015 /* libtinyasr.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -160,6 +173,8 @@
 				C08387EE2A55467900EA8082 /* Assets */,
 				C03319D92A2DFEBB00CE4950 /* AppDelegete.swift */,
 				D1C7A7132C00000100000004 /* DictationSettingsViewController.swift */,
+				D1C7A7282C00000100000018 /* tinyasr-zh.tzf */,
+				D1C7A72A2C0000010000001A /* silero_vad.onnx */,
 				C03319DB2A2DFEF700CE4950 /* SceneDelegate.swift */,
 			);
 			path = Hamster;
@@ -202,6 +217,10 @@
 				D1C7A7112C00000100000002 /* DictationRecorder.swift */,
 				D1C7A7152C00000100000006 /* SpeechTranscriberEngine.swift */,
 				D1C7A7172C00000100000008 /* DictationCorrection.swift */,
+				D1C7A7212C00000100000011 /* TinyASREngine.swift */,
+				D1C7A7232C00000100000013 /* DictationSettings.swift */,
+				D1C7A7262C00000100000016 /* libtinyasr.a */,
+				D1C7A72B2C0000010000001B /* tinyasr.h */,
 				C03EC3A82B06670F00DB741E /* InfoPlist.strings */,
 			);
 			path = HamsterKeyboard;
@@ -357,6 +376,8 @@
 				C03319E22A2E1BEA00CE4950 /* LaunchScreen.storyboard in Resources */,
 				C02435B42A0490230080CFB4 /* Assets.xcassets in Resources */,
 				C0C7EAEC29E5A236008D4EE1 /* InfoPlist.strings in Resources */,
+				D1C7A7272C00000100000017 /* tinyasr-zh.tzf in Resources */,
+				D1C7A7292C00000100000019 /* silero_vad.onnx in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -374,6 +395,7 @@
 				C03319DA2A2DFEBB00CE4950 /* AppDelegete.swift in Sources */,
 				D1C7A7122C00000100000003 /* DictationSettingsViewController.swift in Sources */,
 				D1C7A7182C00000100000009 /* DictationCorrection.swift in Sources */,
+				D1C7A7222C00000100000012 /* DictationSettings.swift in Sources */,
 				C02C4D982AC105CA00FF91BA /* IntentProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -386,6 +408,8 @@
 				D1C7A7102C00000100000001 /* DictationRecorder.swift in Sources */,
 				D1C7A7142C00000100000005 /* SpeechTranscriberEngine.swift in Sources */,
 				D1C7A7162C00000100000007 /* DictationCorrection.swift in Sources */,
+				D1C7A7202C00000100000010 /* TinyASREngine.swift in Sources */,
+				D1C7A7242C00000100000014 /* DictationSettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -654,6 +678,7 @@
 				DEVELOPMENT_TEAM = M4N6995A28;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = HamsterKeyboard/Info.plist;
+				LIBRARY_SEARCH_PATHS = ("\$(inherited)", "\$(PROJECT_DIR)/HamsterKeyboard/Vendor");
 				INFOPLIST_KEY_CFBundleDisplayName = HamsterKeyboard;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -686,6 +711,7 @@
 				DEVELOPMENT_TEAM = M4N6995A28;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = HamsterKeyboard/Info.plist;
+				LIBRARY_SEARCH_PATHS = ("\$(inherited)", "\$(PROJECT_DIR)/HamsterKeyboard/Vendor");
 				INFOPLIST_KEY_CFBundleDisplayName = HamsterKeyboard;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
